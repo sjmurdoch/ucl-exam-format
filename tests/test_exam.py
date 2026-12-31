@@ -281,6 +281,12 @@ def test_undefined_reference_fails_the_build(exam):
     assert not exam.paper.exists()
 
 
+def test_symbols_print_as_typed(exam):
+    exam.replace("Another subpart", "Test a < b, c > d, e | f")
+    exam.build()
+    assert "a < b, c > d, e | f" in text(exam.paper)
+
+
 # --- build.sh error handling, with a fake latexmk ---
 
 
