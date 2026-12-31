@@ -57,6 +57,17 @@
 \renewcommand{\solutiontitle}{\noindent}
 \SolutionEmphasis{\color{magenta}}
 
+%% Labels in hidden solutions are not defined, so ignore references there; build.sh would reject them
+%% If you use other commands such as \cref or \autoref in solutions, add them here
+
+\newcommand{\ignorehiddenreferences}{\ifprintanswers\else
+\RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}\fi}
+\AddToHook{env/solution/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionorbox/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionorlines/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionordottedlines/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionorgrid/begin}{\ignorehiddenreferences}
+
 %% Use \printanswers to display answers or put this in a file
 
 %\printanswers
@@ -66,9 +77,6 @@
 \DraftwatermarkOptions{stamp=true}
 \else
 \DraftwatermarkOptions{stamp=false}
-%% Labels in hidden solutions are not defined, so ignore references there; build.sh would reject them
-\AddToHook{env/solution/begin}{%
-\RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}}
 \fi
 
 %% Number of questions as a word (LaTeX needs two runs to get this right; latexmk handles it)
