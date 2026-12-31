@@ -281,6 +281,24 @@ def test_leftover_latex_files_do_not_block_the_build(exam):
     assert_no_answers(exam.paper)
 
 
+def test_solution_can_refer_to_a_label_inside_it(exam):
+    exam.replace(
+        "Solution can go here",
+        r"Solution can go here \begin{equation}\label{eq:a}x=1\end{equation}"
+        r" See \eqref{eq:a} on page~\pageref{eq:a}.",
+    )
+    exam.build()
+    assert "See (1) on page 1." in text(exam.solutions)
+    assert_no_answers(exam.paper)
+
+
+def test_question_cannot_refer_to_a_label_inside_a_solution(exam):
+    exam.replace("Another subpart", r"See~\ref{hidden}")
+    exam.replace("Solution can go here", r"\label{hidden}Solution can go here")
+    assert exam.run().returncode != 0
+    assert not exam.paper.exists()
+
+
 def test_undefined_reference_fails_the_build(exam):
     exam.replace("Another subpart", r"See question~\ref{nolabel}")
     assert exam.run().returncode != 0

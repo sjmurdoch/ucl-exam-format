@@ -66,6 +66,9 @@
 \DraftwatermarkOptions{stamp=true}
 \else
 \DraftwatermarkOptions{stamp=false}
+%% Labels in hidden solutions are not defined, so ignore references there; build.sh would reject them
+\AddToHook{env/solution/begin}{%
+\RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}}
 \fi
 
 %% Number of questions as a word (LaTeX needs two runs to get this right; latexmk handles it)
