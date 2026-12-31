@@ -58,6 +58,14 @@
 \DraftwatermarkOptions{stamp=false}
 \fi
 
+%% Number of questions as a word (LaTeX needs two runs to get this right; latexmk handles it)
+
+\makeatletter
+\newcommand{\questioncount}{\@ifundefined{exam@numquestions}{??}{%
+\ifcase\exam@numquestions\relax ZERO\or ONE\or TWO\or THREE\or FOUR\or FIVE%
+\or SIX\or SEVEN\or EIGHT\or NINE\or TEN\else\exam@numquestions\fi}}
+\makeatother
+
 %% Format cover page
 
 \begin{coverpages}
@@ -84,9 +92,9 @@ Examination Paper}
 
 \bigskip
 
-\noindent Answer all THREE questions.
+\noindent Answer all \questioncount{} questions. %% Counted automatically; reword if students choose which to answer
 
-\noindent A maximum of 70 marks is available.
+\noindent A maximum of \numpoints{} marks is available. %% Added up from all questions; type by hand if students choose
 
 \noindent For full marks, correct answers should be succinct, straightforward, and clear.
 
