@@ -25,6 +25,13 @@
 \marksnotpoints
 \marginpointname{ \points}
 
+%% Report \droppoints for an item without marks; otherwise it would show those of an earlier item
+
+\makeatletter
+\AddToHook{cmd/item@points@pageinfo/before}{\if@placepoints\else
+\def\padded@point@block{\ClassError{exam}{\string\droppoints\space used, but no marks are set here}{}}\fi}
+\makeatother
+
 %% Format header and footer
 
 \extrafootheight{.3in}

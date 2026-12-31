@@ -372,6 +372,25 @@ def test_unknown_citation_command_fails_instead_of_leaking(exam):
     assert not exam.paper.exists()
 
 
+@pytest.mark.parametrize("item", [r"\subpart[3]", r"\part[4]", r"\question[1]"])
+def test_droppoints_without_marks_fails_the_build(exam, item):
+    exam.replace(item, item.partition("[")[0])
+    result = exam.run()
+    assert result.returncode != 0
+    assert "no marks are set here" in result.stdout
+
+
+def test_question_marks_can_be_shown_after_its_parts(exam):
+    exam.set_questions(
+        r"\question[7] Text \begin{parts}\part One \part[2] Two \droppoints\end{parts}"
+        r" All parts together \droppoints"
+    )
+    exam.build()
+    body = pages(exam.paper)[1]
+    assert "Two [2 marks]" in body
+    assert "All parts together [7 marks]" in body
+
+
 # --- build.sh error handling, with a fake latexmk ---
 
 
