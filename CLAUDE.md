@@ -20,7 +20,11 @@ The tests build temporary copies, so they never modify the repository. Some chec
 
 ## How the two versions are produced
 
-One source file generates both PDFs. `build.sh` overwrites `printanswers.tex` with `\printanswers` for the solutions build, then with `\noprintanswers` for the paper build, and the main `.tex` file inputs it. The script empties `printanswers.tex` whenever it exits, so do not put content in it, and it stops at the first failed build so that a leftover solutions PDF is never copied to the paper.
+One source file generates both PDFs. For each version, `build.sh` writes `\printanswers` or `\noprintanswers` to `printanswers.tex`, which the main `.tex` file inputs. The script empties `printanswers.tex` whenever it exits, so do not put content in it.
+
+`build.sh` runs LaTeX in a temporary folder and only moves finished PDFs to `out/`, so a failed build leaves no PDF containing solutions under a misleading name, and a manual build or preview in the repository does not interfere. It stops at the first failure, including an undefined reference.
+
+The class typesets hidden solutions and discards the result, so labels inside them are never defined. `\ignorehiddenreferences` stops references to those labels from failing the paper build.
 
 To preview answers with a manual `latexmk` build, uncomment the `\printanswers` line directly above `\input{printanswers.tex}`. `build.sh` overrides it, so keep the `\input` after that line. The same setting controls the "With Solutions / Do Not Print" watermark.
 

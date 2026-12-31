@@ -34,18 +34,22 @@ SOLUTIONS = [
 ]
 WATERMARK = "Do Not Print"
 
-# Records the switch it was given, then fails or hangs if this is the chosen build (1 or 2).
+# Records the switch it was given, writes a PDF, then fails or hangs if this is the chosen build (1 or 2)
 FAKE_LATEXMK = r"""#!/bin/sh
 cat printanswers.tex >> calls
-n=$(wc -l < calls)
-if [ "$n" -eq "$FAKE_BUILD" ]; then
+for arg; do
+    case "$arg" in
+        -outdir=*) out=${arg#*=} ;;
+        -jobname=*) job=${arg#*=} ;;
+    esac
+done
+cp printanswers.tex "$out/$job.pdf"
+if [ "$(wc -l < calls)" -eq "$FAKE_BUILD" ]; then
     case "$FAKE_ACTION" in
         fail) exit 12 ;;
         hang) : > hanging; exec sleep 60 ;;
     esac
 fi
-for name; do :; done  # the last argument is the exam name
-cp printanswers.tex "$name.pdf"
 """
 
 
@@ -59,10 +63,11 @@ class Exam:
             shutil.copy(REPO / name, path)
         self.tex = path / f"{BASE}.tex"
         self.switch = path / "printanswers.tex"
-        self.root_pdf = path / f"{BASE}.pdf"
         self.paper = path / "out" / f"{BASE}-Paper.pdf"
         self.solutions = path / "out" / f"{BASE}-Solutions.pdf"
-        self.env = dict(os.environ)
+        self.work = path.parent / "work"
+        self.work.mkdir()
+        self.env = os.environ | {"TMPDIR": str(self.work)}
 
     def replace(self, old: str, new: str) -> None:
         source = self.tex.read_text()
@@ -116,10 +121,10 @@ class Exam:
         assert result.returncode == 0, result.stdout[-3000:]
 
 
-def wait_for(path: Path) -> None:
+def wait_for(folder: Path, pattern: str) -> None:
     deadline = time.monotonic() + 30
-    while not path.exists():
-        assert time.monotonic() < deadline, f"{path.name} never appeared"
+    while not any(folder.rglob(pattern)):
+        assert time.monotonic() < deadline, f"{pattern} never appeared"
         time.sleep(0.02)
 
 
@@ -179,12 +184,16 @@ def test_solutions_have_every_answer_and_watermark(built):
 
 
 @shares_build
-def test_pdf_left_in_root_is_the_paper(built):
-    assert_no_answers(built.root_pdf)
-
-
-@shares_build
-def test_build_leaves_sources_unchanged(built):
+def test_build_only_adds_the_two_pdfs(built):
+    files = {str(f.relative_to(built.path)) for f in built.path.rglob("*") if f.is_file()}
+    assert files == {
+        "build.sh",
+        "printanswers.tex",
+        f"{BASE}.tex",
+        f"out/{BASE}-Paper.pdf",
+        f"out/{BASE}-Solutions.pdf",
+    }
+    assert list(built.work.iterdir()) == []
     assert built.switch.read_bytes() == b""
     assert built.tex.read_bytes() == (REPO / built.tex.name).read_bytes()
 
@@ -265,7 +274,7 @@ def test_latex_error_does_not_wait_for_input(exam):
 def test_build_works_after_an_interrupted_build(exam):
     process = exam.start()
     try:
-        wait_for(exam.path / f"{BASE}.log")
+        wait_for(exam.work, "*.log")
         os.killpg(process.pid, signal.SIGINT)
         assert process.wait(timeout=30) != 0
     finally:
@@ -275,21 +284,55 @@ def test_build_works_after_an_interrupted_build(exam):
     assert_has_answers(exam.solutions)
 
 
-def test_leftover_latex_files_do_not_block_the_build(exam):
-    (exam.path / f"{BASE}.aux").write_text("\\undefinedmacro\n")
+def test_files_of_a_manual_build_are_left_alone(exam):
+    files = [exam.path / f"{BASE}{suffix}" for suffix in (".aux", ".fdb_latexmk", ".pdf")]
+    for file in files:
+        file.write_text("\\undefinedmacro\n")
     exam.build()
     assert_no_answers(exam.paper)
+    assert [file.read_text() for file in files] == ["\\undefinedmacro\n"] * 3
 
 
-def test_solution_can_refer_to_a_label_inside_it(exam):
-    exam.replace(
-        "Solution can go here",
-        r"Solution can go here \begin{equation}\label{eq:a}x=1\end{equation}"
-        r" See \eqref{eq:a} on page~\pageref{eq:a}.",
+def test_output_folder_in_latexmkrc_is_overridden(exam):
+    (exam.path / ".latexmkrc").write_text('$out_dir = "build"; $aux_dir = "build";\n')
+    exam.build()
+    assert_no_answers(exam.paper)
+    assert not (exam.path / "build").exists()
+
+
+def test_build_from_another_folder(exam):
+    other = exam.path / "other"
+    other.mkdir()
+    (other / "printanswers.tex").write_text("keep")
+    subprocess.run(
+        ["../build.sh"], cwd=other, env=exam.env, stdin=subprocess.DEVNULL, check=True, timeout=120
+    )
+    assert_no_answers(exam.paper)
+    assert (other / "printanswers.tex").read_text() == "keep"
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["solution", "solutionorbox", "solutionorlines", "solutionordottedlines", "solutionorgrid"],
+)
+def test_solution_can_refer_to_a_label_inside_it(exam, kind):
+    exam.set_questions(
+        rf"\question[1] Text \droppoints \begin{{{kind}}}[1in] Answer"
+        r" \begin{equation}\label{eq:a}x=1\end{equation} See \eqref{eq:a} on page~\pageref{eq:a}."
+        rf"\end{{{kind}}}"
     )
     exam.build()
     assert "See (1) on page 1." in text(exam.solutions)
-    assert_no_answers(exam.paper)
+    assert "Answer" not in pages(exam.paper)[1]
+
+
+def test_references_work_in_a_solution_shown_in_the_paper(exam):
+    exam.set_questions(
+        r"\question[1]\label{q} Text \droppoints"
+        r" \printanswers\begin{solution}Sample for question~\ref{q}.\end{solution}"
+    )
+    exam.build()
+    assert "Sample for question 1." in text(exam.paper)
 
 
 def test_question_cannot_refer_to_a_label_inside_a_solution(exam):
@@ -322,15 +365,14 @@ def test_builds_solutions_then_paper(exam):
 
 
 @pytest.mark.parametrize("build", [1, 2])
-def test_failed_build_stops_and_removes_old_pdfs(exam, build):
+def test_failed_build_stops_and_leaves_no_wrong_pdfs(exam, build):
     exam.fake_latexmk("fail", build)
-    for pdf in (exam.root_pdf, exam.paper, exam.solutions):
+    for pdf in (exam.paper, exam.solutions):
         pdf.write_text("old")
     assert exam.run().returncode == 12
     assert len((exam.path / "calls").read_text().splitlines()) == build
-    assert not exam.paper.exists()
-    assert not exam.root_pdf.exists()
-    assert exam.solutions.exists() == (build == 2)
+    assert list(exam.path.rglob("*.pdf")) == ([exam.solutions] if build == 2 else [])
+    assert list(exam.work.iterdir()) == []
     assert exam.switch.read_bytes() == b""
 
 
@@ -340,7 +382,7 @@ def test_interrupted_build_resets_switch(exam, sig, build):
     exam.fake_latexmk("hang", build)
     process = exam.start()
     try:
-        wait_for(exam.path / "hanging")
+        wait_for(exam.path, "hanging")
         assert exam.switch.read_bytes() != b""
         # Signal the whole group, as a terminal does for Ctrl-C
         os.killpg(process.pid, sig)
@@ -348,6 +390,7 @@ def test_interrupted_build_resets_switch(exam, sig, build):
     finally:
         kill(process)
     assert exam.switch.read_bytes() == b""
+    assert list(exam.work.iterdir()) == []
     assert not exam.paper.exists()
 
 
@@ -417,7 +460,9 @@ def test_generated_files_are_ignored_by_git(tmp_path):
     for name in (".gitignore", "out/.gitignore"):
         shutil.copy(REPO / name, tmp_path / name)
     # Leave out the user's own ignore rules, which could hide a missing entry
-    env = os.environ | {"GIT_CONFIG_GLOBAL": os.devnull, "XDG_CONFIG_HOME": str(tmp_path)}
+    # and variables such as GIT_DIR, which would make git act on another repository
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull, "XDG_CONFIG_HOME": str(tmp_path)}
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, env=env, check=True)
     ignored = [
         f"{BASE}.pdf",
