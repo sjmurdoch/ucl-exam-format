@@ -5,6 +5,12 @@ set -e
 
 BASE=COMP00XX-2025-MSP
 
+# Always leave printanswers.tex empty, even if the build fails or is interrupted
+trap ': > printanswers.tex' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 rm -f "${BASE}.pdf" "out/${BASE}-Solutions.pdf" "out/${BASE}-Paper.pdf"
 
 printf '%s\n' '\printanswers' > printanswers.tex
