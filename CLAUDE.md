@@ -37,6 +37,10 @@ When renaming the exam file, also update `BASE` in `build.sh`. The module code a
 - The number of questions and total marks on the cover page are counted automatically. If students choose which questions to answer, type them by hand instead.
 - The "TURN OVER" and "CONTINUED" footers use `\facingorover`, not the class's `\oddeven`, because question page numbers restart at 1 after the cover pages.
 
+## Proofreading
+
+When asked to proofread an exam, follow `PROOFREADING.md`.
+
 ## Line endings
 
 `build.sh` must have LF line endings; with CRLF it fails with `bad interpreter: /bin/sh^M`. The committed files use LF.

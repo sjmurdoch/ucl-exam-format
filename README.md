@@ -23,6 +23,10 @@ The script deletes the previous PDFs first and stops if there is a LaTeX error o
 - To see solutions while you are writing, uncomment the `\printanswers` line. `build.sh` still leaves them out of the paper.
 - PDFs in the main folder and everything in `out/` are ignored by git, so that solutions are not published by accident. The `.tex` file contains the solutions too, so keep the repository for a real exam private.
 
+## Proofreading
+
+[PROOFREADING.md](PROOFREADING.md) has instructions that you can give to an AI agent to proofread your exam. The agent will see the questions and solutions, so only use a service that you are allowed to share unreleased exams with.
+
 ## Tests
 
 If you change the template itself, run `uv run tests/test_exam.py` to check it. This needs [uv](https://docs.astral.sh/uv/). Some tests look for the text of the example questions, so they will fail once you replace those with your own.
