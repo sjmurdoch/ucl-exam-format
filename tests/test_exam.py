@@ -275,6 +275,12 @@ def test_build_works_after_an_interrupted_build(exam):
     assert_has_answers(exam.solutions)
 
 
+def test_leftover_latex_files_do_not_block_the_build(exam):
+    (exam.path / f"{BASE}.aux").write_text("\\undefinedmacro\n")
+    exam.build()
+    assert_no_answers(exam.paper)
+
+
 def test_undefined_reference_fails_the_build(exam):
     exam.replace("Another subpart", r"See question~\ref{nolabel}")
     assert exam.run().returncode != 0

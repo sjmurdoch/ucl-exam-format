@@ -11,10 +11,10 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# -g builds even if the last attempt failed, -Werror rejects undefined references, and the other
-# options stop at a LaTeX error instead of asking what to do
+# -gg starts afresh, so nothing left by an earlier build can break this one. -Werror rejects
+# undefined references. The other options stop at a LaTeX error instead of asking what to do.
 build() {
-    latexmk -pdf -g -Werror -interaction=nonstopmode -halt-on-error "${BASE}"
+    latexmk -pdf -gg -Werror -interaction=nonstopmode -halt-on-error "${BASE}"
 }
 
 rm -f "${BASE}.pdf" "out/${BASE}-Solutions.pdf" "out/${BASE}-Paper.pdf"
