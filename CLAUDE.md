@@ -11,7 +11,12 @@ A template for UCL Computer Science exam papers, approximating the UCL CS style 
 - `./build.sh` builds both versions with `latexmk`: `out/COMP00XX-2025-MSP-Solutions.pdf` and `out/COMP00XX-2025-MSP-Paper.pdf`. Run it from the repository root.
 - `latexmk -pdf COMP00XX-2025-MSP` builds one version, with or without solutions according to the current `printanswers.tex`.
 
-There are no automated tests. To check a change, run the build and confirm that the solutions are absent from the Paper PDF and present in the Solutions PDF, for example with `pdftotext`.
+## Tests
+
+- `uv run tests/test_exam.py` runs all tests. It needs `uv` and a LaTeX installation with `latexmk`; the Python dependencies are declared in the script itself.
+- `uv run tests/test_exam.py -k turn_over` runs the matching tests. Other pytest options also work.
+
+The tests build temporary copies, so they never modify the repository. Some check the text of the example questions and cover page, so update them when changing that content.
 
 ## How the two versions are produced
 
