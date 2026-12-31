@@ -28,6 +28,15 @@
 
 \extrafootheight{.3in}
 \totalformat{[Total for Question \thequestion: \totalpoints{} \points]}
+
+%% \facingorover{A}{B} gives A if the next page is facing this one, B if the student must turn over
+%% (double-sided printing). Cover pages are counted because question pages restart at 1.
+\makeatletter
+\newcommand{\coverpagecount}{\@ifundefined{exam@lastcoverpage}{1}{\exam@lastcoverpage}}
+\makeatother
+\newcommand{\facingorover}[2]{%
+\ifodd\numexpr\value{page}+\coverpagecount\relax #2\else #1\fi}
+
 \newcommand{\continuedmessage}{%
 \ifcontinuation{[Question \ContinuedQuestion\ continues]}%
 }
@@ -35,12 +44,12 @@
 \lhead{\continuedmessage}
 
 \newcommand{\continuingmessage}{%
-\ifincomplete{[Question \IncompleteQuestion\ continues \oddeven{on next page}{over page}]}{~}%
+\ifincomplete{[Question \IncompleteQuestion\ continues \facingorover{on next page}{over page}]}{~}%
 }
 \lfoot{\small~\\COMP00XX}
 \cfoot{\small~\\ \thepage}
 \rfoot{\small\continuingmessage\\%
-\oddeven{\iflastpage{END OF PAPER}{CONTINUED}}{\iflastpage{END OF PAPER}{TURN OVER}}}
+\facingorover{\iflastpage{END OF PAPER}{CONTINUED}}{\iflastpage{END OF PAPER}{TURN OVER}}}
 
 %% Format solutions
 
