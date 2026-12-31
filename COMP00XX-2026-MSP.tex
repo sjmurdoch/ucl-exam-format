@@ -57,21 +57,28 @@
 \renewcommand{\solutiontitle}{\noindent}
 \SolutionEmphasis{\color{magenta}}
 
-%% Labels in hidden solutions are not defined, so ignore references there; build.sh would reject them
-%% If you use other commands such as \cref or \autoref in solutions, add them here
+%% Ignore references and citations in hidden solutions: labels there are not defined, and sources cited
+%% there would appear in the bibliography of the paper. If you use other commands in solutions, such as
+%% \cref, \autoref or \citep, add them here; otherwise build.sh may stop with an undefined reference
 
+\makeatletter
 \newcommand{\ignorehiddenreferences}{\ifprintanswers\else
-\RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}\fi}
+\@fileswfalse %% Stops all citation commands from adding to the bibliography
+\RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}%
+\RenewDocumentCommand{\cite}{som}{}\fi}
+\makeatother
 \AddToHook{env/solution/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionbox/begin}{\ignorehiddenreferences}
 \AddToHook{env/solutionorbox/begin}{\ignorehiddenreferences}
 \AddToHook{env/solutionorlines/begin}{\ignorehiddenreferences}
 \AddToHook{env/solutionordottedlines/begin}{\ignorehiddenreferences}
 \AddToHook{env/solutionorgrid/begin}{\ignorehiddenreferences}
 
-%% Use \printanswers to display answers or put this in a file
+%% Uncomment \printanswers to display answers in a manual build
 
 %\printanswers
-\input{printanswers.tex}
+%% build.sh sets \examversion to choose the version, whether or not the line above is commented out
+\ifdefined\examversion\examversion\fi
 
 \ifprintanswers
 \DraftwatermarkOptions{stamp=true}
