@@ -27,15 +27,15 @@ UCL requires each paper to be for exactly one module and delivery, so there are 
 - `cover.tex` is the shared cover page, with the module title and code.
 - `ucl-exam.sty` is the shared formatting, `\fordelivery` and the workarounds for the `exam` class.
 
-`build.sh` defines `\delivery`, and `\examversion` as `\printanswers` or `\noprintanswers`, on the LaTeX command line. `ucl-exam.sty` runs `\examversion` at the start of the document. No source file changes during a build.
+`build.sh` defines `\deliveries`, `\delivery`, and `\examversion` as `\printanswers` or `\noprintanswers`, on the LaTeX command line. `ucl-exam.sty` runs `\examversion` when it loads and again when the questions start, and ignores `\printanswers` in between. No source file changes during a build.
 
 `build.sh` runs LaTeX in a temporary folder and only moves finished PDFs to `out/`, so a failed build leaves no PDF containing solutions under a misleading name, and a manual build or preview in the repository does not interfere. It stops at the first failure, including an undefined reference.
 
 The class typesets hidden solutions and discards the result, so labels inside them are never defined but citations would still reach the bibliography. `\ignorehiddenreferences` makes references and citations do nothing there. If it does not know a citation command, the build may fail but the source is not listed in the paper.
 
-To preview answers with a manual `latexmk` build, uncomment the `\printanswers` line. `build.sh` overrides it, as long as it is in the preamble. The same setting controls the "With Solutions / Do Not Print" watermark.
+To preview answers with a manual `latexmk` build, uncomment the `\printanswers` line. `build.sh` ignores it anywhere before the questions. Within the questions it works, so that a sample answer can be shown deliberately. The same setting controls the "With Solutions / Do Not Print" watermark.
 
-The exam names are listed in `EXAMS` in `build.sh`. The deliveries are listed in both `DELIVERIES` in `build.sh` and `\deliveries` in `ucl-exam.sty`, and a mismatch fails the build.
+The exam names are listed in `EXAMS` and the deliveries in `ALL_DELIVERIES`, both in `build.sh`. `\fordelivery` with a delivery that is not listed fails the build.
 
 ## Writing questions
 

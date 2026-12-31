@@ -27,11 +27,13 @@ from pypdf import PdfReader
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = (REPO / "build.sh").read_text()
 EXAMS = re.search(r'^EXAMS="(.+)"$', SCRIPT, re.M).group(1).split()
-DELIVERIES = re.search(r"^DELIVERIES=\$\{DELIVERIES:-(.+)\}$", SCRIPT, re.M).group(1).split()
+DELIVERIES = re.search(r'^ALL_DELIVERIES="(.+)"$', SCRIPT, re.M).group(1).replace(",", " ").split()
 SOURCES = [*(f"{exam}.tex" for exam in EXAMS), "cover.tex", "ucl-exam.sty"]
 # Most tests build only this exam and delivery, to save time
-BASE, OTHER_EXAM = EXAMS
-DELIVERY, OTHER_DELIVERY = DELIVERIES
+BASE = EXAMS[0]
+DELIVERY = DELIVERIES[0]
+OTHER_DELIVERY = DELIVERIES[-1]
+needs_two_deliveries = pytest.mark.skipif(len(DELIVERIES) < 2, reason="only one delivery")
 SOLUTIONS = [
     "Solution can go here",
     "The solution for the subpart",
@@ -86,7 +88,7 @@ class Exam:
 
     def replace(self, old: str, new: str) -> None:
         """Replace text that occurs once in the main exam or the files it shares."""
-        files = [self.path / name for name in SOURCES if name != f"{OTHER_EXAM}.tex"]
+        files = [self.path / name for name in SOURCES if name.removesuffix(".tex") not in EXAMS[1:]]
         found = [file for file in files if old in file.read_text()]
         assert len(found) == 1, f"expected {old!r} in exactly one file, not {found}"
         source = found[0].read_text()
@@ -216,30 +218,37 @@ def test_build_makes_a_paper_and_solutions_for_each_exam_and_delivery(built):
         for delivery in DELIVERIES
         for version in ("Paper", "Solutions")
     }
-    assert len(pdfs) == 8
     assert files == {"build.sh", *SOURCES, *pdfs}
     assert list(built.work.iterdir()) == []
     built.assert_sources_unchanged()
 
 
+def exam_source(exam: str) -> str:
+    return (REPO / f"{exam}.tex").read_text()
+
+
+def period(exam: str) -> str:
+    return re.search(r"\\examperiod}{(.+?)}", exam_source(exam)).group(1)
+
+
 @shares_build
 @pytest.mark.parametrize("version", ["Paper", "Solutions"])
 @pytest.mark.parametrize("delivery", DELIVERIES)
-@pytest.mark.parametrize(
-    ("exam", "period", "marks"), [(BASE, "Main Summer", 13), (OTHER_EXAM, "Late Summer", 10)]
-)
-def test_each_pdf_is_for_one_exam_and_delivery(built, exam, period, marks, delivery, version):
+@pytest.mark.parametrize("exam", EXAMS)
+def test_each_pdf_is_for_one_exam_and_delivery(built, exam, delivery, version):
+    code = re.search(r"\\modulecode}{(.+?)}", (REPO / "cover.tex").read_text()).group(1)
     cover, *body = pages(built.pdf(exam, delivery, version))
-    assert f"COMP00XX ({delivery})" in cover
-    assert f"Central Assessment Period: {period}, 2026/27" in cover
-    assert f"A maximum of {marks} marks is available." in cover
-    assert all(f"COMP00XX ({delivery})" in page for page in body)
+    assert f"{code} ({delivery})" in cover
+    assert all(f"{code} ({delivery})" in page for page in body)
     content = " ".join([cover, *body])
     assert [other for other in DELIVERIES if other in content] == [delivery]
-    assert {"Main Summer", "Late Summer"} - {period} & set(re.findall(r"\w+ Summer", content)) == set()
-    assert (WATERMARK in content) == (version == "Solutions")
-    assert ("solution to the" in content.lower()) == (version == "Solutions")
+    assert [p for p in {period(e) for e in EXAMS} if p in content] == [period(exam)]
     assert "??" not in content
+
+    answers = re.findall(r"\\begin{solution}\[.*?\]\s*(.+?)\s*\\end{solution}", exam_source(exam), re.S)
+    assert answers
+    expected = [*answers, WATERMARK] if version == "Solutions" else []
+    assert [answer for answer in [*answers, WATERMARK] if answer in content] == expected
 
 
 @shares_build
@@ -363,13 +372,16 @@ def test_solution_can_refer_to_a_label_inside_it(exam, kind):
     assert "Answer" not in pages(exam.paper)[1]
 
 
-def test_references_work_in_a_solution_shown_in_the_paper(exam):
+def test_sample_answer_can_be_shown_in_the_paper(exam):
     exam.set_questions(
         r"\question[1]\label{q} Text \droppoints"
-        r" \printanswers\begin{solution}Sample for question~\ref{q}.\end{solution}"
+        r" {\printanswers \begin{solution}Sample for question~\ref{q}.\end{solution}}"
+        r" \begin{solution}Hidden answer\end{solution}"
     )
     exam.build()
     assert "Sample for question 1." in text(exam.paper)
+    assert "Hidden answer" not in text(exam.paper)
+    assert "Hidden answer" in text(exam.solutions)
 
 
 def test_question_cannot_refer_to_a_label_inside_a_solution(exam):
@@ -456,14 +468,42 @@ def test_question_marks_can_be_shown_after_its_parts(exam):
     assert "All parts together [7 marks]" in body
 
 
+@pytest.mark.parametrize(
+    "place", [r"\begin{document}", r"\input{cover}", r"\newcommand{\examperiod}", r"\begin{questions}"]
+)
+def test_printanswers_anywhere_before_the_questions_does_not_reach_paper(exam, place):
+    # Put it before these two, and after the others
+    before = place in (r"\newcommand{\examperiod}", r"\begin{questions}")
+    exam.replace(place, rf"\printanswers{place}" if before else rf"{place}\printanswers ")
+    exam.build()
+    assert_no_answers(exam.paper)
+    assert_has_answers(exam.solutions)
+
+
+@pytest.mark.parametrize("preview", [True, False])
+def test_preamble_code_sees_the_version_being_built(exam, preview):
+    if preview:
+        exam.replace("%\\printanswers\n", "\\printanswers\n")
+    exam.replace(
+        r"\begin{document}",
+        r"\ifprintanswers\newcommand{\hint}{Marker hint}\else\newcommand{\hint}{No hint}\fi"
+        r"\begin{document}",
+    )
+    exam.replace("Another subpart", r"Another subpart \hint")
+    exam.build()
+    assert "Marker hint" in text(exam.solutions)
+    assert "Marker hint" not in text(exam.paper)
+
+
 # --- build.sh error handling, with a fake latexmk ---
 
 
 def test_builds_solutions_then_paper(exam):
     exam.fake_latexmk()
     exam.build()
-    assert exam.solutions.read_text() == rf"\def\delivery{{{DELIVERY}}}\def\examversion{{\printanswers}}"
-    assert exam.paper.read_text() == rf"\def\delivery{{{DELIVERY}}}\def\examversion{{\noprintanswers}}"
+    switches = rf"\def\deliveries{{{' '.join(DELIVERIES)}}}\def\delivery{{{DELIVERY}}}"
+    assert exam.solutions.read_text() == switches + r"\def\examversion{\printanswers}"
+    assert exam.paper.read_text() == switches + r"\def\examversion{\noprintanswers}"
 
 
 @pytest.mark.parametrize("build", [1, 2])
@@ -500,26 +540,23 @@ def test_interrupted_build_cleans_up(exam, sig, build):
 
 def test_failure_partway_leaves_only_finished_new_pdfs(exam):
     exam.build_everything()
-    exam.fake_latexmk("fail", 4)
     every = [
         exam.pdf(name, delivery, version)
         for name in EXAMS
         for delivery in DELIVERIES
         for version in ("Solutions", "Paper")
     ]
+    exam.fake_latexmk("fail", len(every))
     for pdf in every:
         pdf.write_text("old")
     assert exam.run().returncode == 12
-    assert [pdf for pdf in every if pdf.exists()] == every[:3]
-    assert "old" not in [pdf.read_text() for pdf in every[:3]]
+    assert [pdf for pdf in every if pdf.exists()] == every[:-1]
+    assert "old" not in [pdf.read_text() for pdf in every[:-1]]
 
 
 def test_building_one_exam_and_delivery_leaves_the_others_alone(exam):
     exam.fake_latexmk()
-    others = [
-        exam.pdf(name, delivery, "Paper")
-        for name, delivery in [(BASE, OTHER_DELIVERY), (OTHER_EXAM, DELIVERY)]
-    ]
+    others = [exam.pdf(BASE, "Other", "Paper"), exam.pdf("Other", DELIVERY, "Paper")]
     for pdf in others:
         pdf.write_text("old")
     exam.build()
@@ -540,6 +577,7 @@ def test_unknown_exam_is_reported_before_anything_is_deleted(exam):
 # --- Differences between deliveries ---
 
 
+@needs_two_deliveries
 def test_content_for_one_delivery(exam):
     exam.set_questions(
         r"\question[5] Everyone \droppoints"
@@ -558,16 +596,40 @@ def test_content_for_one_delivery(exam):
     assert "Extra answer" in text(exam.pdf(BASE, OTHER_DELIVERY, "Solutions"))
 
 
-@pytest.mark.parametrize("where", ["exam", "build"])
-def test_unknown_delivery_fails_the_build(exam, where):
-    if where == "exam":
-        exam.replace("Another subpart", r"Another subpart \fordelivery{A7X}{lost}")
-    else:
-        exam.env["DELIVERIES"] = "A7X"
+def test_content_for_unknown_delivery_fails_the_build(exam):
+    exam.replace("Another subpart", r"Another subpart \fordelivery{X1}{lost}")
     result = exam.run()
     assert result.returncode != 0
-    assert "Unknown delivery 'A7X'" in result.stdout
+    assert "Unknown delivery 'X1'" in result.stdout
     assert list(exam.path.rglob("*.pdf")) == []
+
+
+def test_building_unknown_delivery_is_reported_before_anything_is_deleted(exam):
+    exam.fake_latexmk()
+    exam.paper.write_text("old")
+    exam.env["DELIVERIES"] = f"{DELIVERY} X1"
+    result = exam.run()
+    assert result.returncode == 1
+    assert "there is no delivery called X1" in result.stdout
+    assert exam.paper.read_text() == "old"
+
+
+@pytest.mark.parametrize("separator", [" ", ",", ", "])
+def test_deliveries_are_changed_in_one_place(exam, separator):
+    script = exam.path / "build.sh"
+    line = re.search(r"^ALL_DELIVERIES=\".+\"$", SCRIPT, re.M).group(0)
+    script.write_text(SCRIPT.replace(line, f'ALL_DELIVERIES="X1{separator}X2"'))
+    exam.replace("Another subpart", r"Another subpart \fordelivery{X2}{Only for X2}")
+    del exam.env["DELIVERIES"]
+    exam.build()
+    papers = {delivery: text(exam.pdf(BASE, delivery, "Paper")) for delivery in ("X1", "X2")}
+    assert len(list(exam.path.rglob("*.pdf"))) == 4
+    assert [name for name, content in papers.items() if "Only for X2" in content] == ["X2"]
+    # A manual build does not know the list, but must still work
+    subprocess.run(
+        ["latexmk", "-pdf", "-interaction=nonstopmode", BASE],
+        cwd=exam.path, stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=120,
+    )
 
 
 # --- Cover page totals ---

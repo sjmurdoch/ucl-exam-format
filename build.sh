@@ -9,8 +9,11 @@ set -e
 
 # One .tex file for each assessment period
 EXAMS="COMP00XX-2026-MSP COMP00XX-2026-LSA"
-# If you change this list, also change \deliveries in ucl-exam.sty
-DELIVERIES=${DELIVERIES:-A7U A7P}
+ALL_DELIVERIES="A7U A7P"
+
+# Lists may be separated by spaces or commas
+ALL_DELIVERIES=$(echo ${ALL_DELIVERIES} | tr -s ', ' ' ')
+DELIVERIES=$(echo ${DELIVERIES:-${ALL_DELIVERIES}} | tr -s ', ' ' ')
 
 cd "$(dirname "$0")"
 
@@ -22,6 +25,16 @@ for exam in "$@"; do
     fi
 done
 
+for delivery in ${DELIVERIES}; do
+    case " ${ALL_DELIVERIES} " in
+        *" ${delivery} "*) ;;
+        *)
+            echo "build.sh: there is no delivery called ${delivery}, only ${ALL_DELIVERIES}" >&2
+            exit 1
+            ;;
+    esac
+done
+
 # Build in a temporary folder, away from the files of any manual build or preview
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/exam.XXXXXX")
 
@@ -31,11 +44,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # Usage: build EXAM DELIVERY VERSION SWITCH
-# SWITCH is run by ucl-exam.sty at the start of the document, so it overrides the exam's preamble.
+# SWITCH is run by ucl-exam.sty, which also ignores \printanswers before the questions start.
 # -Werror rejects undefined references. -interaction and -halt-on-error stop at a LaTeX error
 # instead of asking what to do. -pvc- and -pv- turn off previews set in the user's configuration.
 build() {
-    latexmk -pdf -pvc- -pv- -usepretex="\def\delivery{$2}\def\examversion{$4}" \
+    latexmk -pdf -pvc- -pv- \
+        -usepretex="\def\deliveries{${ALL_DELIVERIES}}\def\delivery{$2}\def\examversion{$4}" \
         -Werror -interaction=nonstopmode -halt-on-error \
         -outdir="${WORK}" -auxdir="${WORK}" -jobname="$1-$2-$3" "$1"
     mv "${WORK}/$1-$2-$3.pdf" out/

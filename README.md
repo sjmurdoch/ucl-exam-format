@@ -26,9 +26,10 @@ The script deletes the previous PDFs that it is about to build, and stops if the
 - Write the questions in `COMP00XX-2026-MSP.tex` (Main Summer) and `COMP00XX-2026-LSA.tex` (Late Summer). Each file also sets its assessment period.
 - Set the module title and code, cohorts and instructions in `cover.tex`, which all the papers share. The delivery is filled in automatically, and the module code and delivery are also in the page footer.
 - Both deliveries get the same questions unless you say otherwise. To include something for one delivery only, use `\fordelivery{A7P}{...}` around it, including its marks and solution. Verbatim text and code listings do not work inside it.
-- If you rename the exam files or add another, change `EXAMS` in `build.sh`. If your deliveries are not A7U and A7P, change `DELIVERIES` in `build.sh` and `\deliveries` in `ucl-exam.sty`.
+- If you rename the exam files or add another, change `EXAMS` in `build.sh`. If your deliveries are not A7U and A7P, change `ALL_DELIVERIES` in `build.sh`.
 - The cover page counts the questions and marks automatically for each paper. If students choose which questions to answer, type these numbers by hand instead.
-- To see solutions while you are writing, uncomment the `\printanswers` line. `build.sh` still leaves them out of the papers. A manual build is for A7U.
+- To see solutions while you are writing, uncomment the `\printanswers` line. `build.sh` still leaves them out of the papers. A manual build shows the A7U paper; to see another, change `\delivery` in `ucl-exam.sty`.
+- To show a sample answer to students deliberately, use `{\printanswers \begin{solution}...\end{solution}}` within the questions. The braces stop it from affecting later solutions.
 - PDFs in the main folder and everything in `out/` are ignored by git, so that solutions are not published by accident. The `.tex` files contain the solutions too, so keep the repository for a real exam private.
 
 ## Proofreading
