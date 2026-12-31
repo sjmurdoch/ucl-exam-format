@@ -15,9 +15,9 @@ There are no automated tests. To check a change, run the build and confirm that 
 
 ## How the two versions are produced
 
-One source file generates both PDFs. `build.sh` overwrites `printanswers.tex` with `\printanswers` for the solutions build, then with a blank line for the paper build, and the main `.tex` file inputs it. Do not put content in `printanswers.tex`.
+One source file generates both PDFs. `build.sh` overwrites `printanswers.tex` with `\printanswers` for the solutions build, then with `\noprintanswers` for the paper build, and the main `.tex` file inputs it. The script empties `printanswers.tex` whenever it exits, so do not put content in it, and it stops at the first failed build so that a leftover solutions PDF is never copied to the paper.
 
-The `\printanswers` line directly above `\input{printanswers.tex}` in the main file must stay commented out when running `build.sh`. If it is active, it overrides the empty `printanswers.tex` and the Paper PDF, intended for students, contains the solutions. The same setting controls the "With Solutions / Do Not Print" watermark.
+To preview answers with a manual `latexmk` build, uncomment the `\printanswers` line directly above `\input{printanswers.tex}`. `build.sh` overrides it, so keep the `\input` after that line. The same setting controls the "With Solutions / Do Not Print" watermark.
 
 When renaming the exam file, also update `BASE` in `build.sh`. The module code also appears separately in the `\lfoot` footer and on the cover page.
 
@@ -25,7 +25,8 @@ When renaming the exam file, also update `BASE` in `build.sh`. The module code a
 
 - Marks are the optional argument to `\question`, `\part` or `\subpart` (e.g. `\subpart[5]`). They are only displayed where `\droppoints` is placed, after the question text and before the `solution` environment.
 - End each question with `\droptotalpoints` to show its total.
-- The number of questions and total marks on the cover page are typed by hand, so update them when questions or marks change.
+- The number of questions and total marks on the cover page are counted automatically. If students choose which questions to answer, type them by hand instead.
+- The "TURN OVER" and "CONTINUED" footers use `\facingorover`, not the class's `\oddeven`, because question page numbers restart at 1 after the cover pages.
 
 ## Line endings
 
