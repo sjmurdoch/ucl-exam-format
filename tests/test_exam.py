@@ -44,7 +44,8 @@ if [ "$n" -eq "$FAKE_BUILD" ]; then
         hang) : > hanging; exec sleep 60 ;;
     esac
 fi
-cp printanswers.tex "$2.pdf"
+for name; do :; done  # the last argument is the exam name
+cp printanswers.tex "$name.pdf"
 """
 
 
@@ -98,9 +99,34 @@ class Exam:
             timeout=120,
         )
 
+    def start(self) -> subprocess.Popen:
+        """Start a build with stdin left open, so that a prompt would wait as in a terminal."""
+        return subprocess.Popen(
+            ["./build.sh"],
+            cwd=self.path,
+            env=self.env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
     def build(self) -> None:
         result = self.run()
         assert result.returncode == 0, result.stdout[-3000:]
+
+
+def wait_for(path: Path) -> None:
+    deadline = time.monotonic() + 30
+    while not path.exists():
+        assert time.monotonic() < deadline, f"{path.name} never appeared"
+        time.sleep(0.02)
+
+
+def kill(process: subprocess.Popen) -> None:
+    if process.poll() is None:
+        os.killpg(process.pid, signal.SIGKILL)
+    process.communicate()
 
 
 def pages(pdf: Path) -> list[str]:
@@ -226,6 +252,35 @@ def test_latex_error_only_in_paper_does_not_leak_answers(exam):
     assert exam.switch.read_bytes() == b""
 
 
+def test_latex_error_does_not_wait_for_input(exam):
+    exam.replace("Another subpart", r"\undefinedmacro")
+    process = exam.start()
+    try:
+        assert process.wait(timeout=30) != 0
+    finally:
+        kill(process)
+    assert exam.switch.read_bytes() == b""
+
+
+def test_build_works_after_an_interrupted_build(exam):
+    process = exam.start()
+    try:
+        wait_for(exam.path / f"{BASE}.log")
+        os.killpg(process.pid, signal.SIGINT)
+        assert process.wait(timeout=30) != 0
+    finally:
+        kill(process)
+    exam.build()
+    assert_no_answers(exam.paper)
+    assert_has_answers(exam.solutions)
+
+
+def test_undefined_reference_fails_the_build(exam):
+    exam.replace("Another subpart", r"See question~\ref{nolabel}")
+    assert exam.run().returncode != 0
+    assert not exam.paper.exists()
+
+
 # --- build.sh error handling, with a fake latexmk ---
 
 
@@ -253,26 +308,15 @@ def test_failed_build_stops_and_removes_old_pdfs(exam, build):
 @pytest.mark.parametrize("sig", [signal.SIGHUP, signal.SIGINT, signal.SIGTERM])
 def test_interrupted_build_resets_switch(exam, sig, build):
     exam.fake_latexmk("hang", build)
-    process = subprocess.Popen(
-        ["./build.sh"],
-        cwd=exam.path,
-        env=exam.env,
-        stdin=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+    process = exam.start()
     try:
-        deadline = time.monotonic() + 30
-        while not (exam.path / "hanging").exists():
-            assert time.monotonic() < deadline, "build never started"
-            time.sleep(0.02)
+        wait_for(exam.path / "hanging")
         assert exam.switch.read_bytes() != b""
         # Signal the whole group, as a terminal does for Ctrl-C
         os.killpg(process.pid, sig)
         assert process.wait(timeout=30) == 128 + sig
     finally:
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
+        kill(process)
     assert exam.switch.read_bytes() == b""
     assert not exam.paper.exists()
 

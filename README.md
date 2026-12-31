@@ -13,7 +13,7 @@ You need a LaTeX installation with `latexmk`, such as TeX Live or MacTeX. Run `.
 - `out/COMP00XX-2026-MSP-Paper.pdf` is the exam paper, without solutions.
 - `out/COMP00XX-2026-MSP-Solutions.pdf` includes the solutions, and has a "Do Not Print" watermark.
 
-The script deletes the previous PDFs first and stops if there is a LaTeX error. Always check that the paper has no solutions in it before you send it to anyone.
+The script deletes the previous PDFs first and stops if there is a LaTeX error or an undefined reference. Always check that the paper has no solutions in it before you send it to anyone.
 
 ## Adapting the template
 
