@@ -1,6 +1,6 @@
 # Proofreading an exam paper
 
-Instructions for an AI agent asked to proofread an exam written with this template. The goal is a list of problems that the exam's author can act on, not a rewritten exam.
+Instructions for an AI agent asked to proofread an exam written with this template. There is one paper for each assessment period and delivery of the module, and each has its own solutions PDF. Check all of them unless the author names one. The goal is a list of problems that the exam's author can act on, not a rewritten exam.
 
 ## Rules
 
@@ -12,10 +12,12 @@ Instructions for an AI agent asked to proofread an exam written with this templa
 ## 1. Build and read
 
 1. Run `./build.sh`. If it fails, report the LaTeX error and stop, because the PDFs would be missing or incomplete.
-2. Read the whole `.tex` file, including comments.
-3. Read both PDFs in `out/` as page images as well as text, since layout problems do not show in the text. If you cannot open PDFs directly, use `pdftotext -layout FILE.pdf -` for the text and `pdftoppm -r 80 -png FILE.pdf PREFIX` for images. Write the images to a temporary folder outside the repository, and delete them when you have finished.
+2. Read the whole of each exam's `.tex` file and `cover.tex`, including comments.
+3. Read the Paper and Solutions PDFs in `out/` as page images as well as text, since layout problems do not show in the text. If you cannot open PDFs directly, use `pdftotext -layout FILE.pdf -` for the text and `pdftoppm -r 80 -png FILE.pdf PREFIX` for images. Write the images to a temporary folder outside the repository, and delete them when you have finished.
 
-Work through the paper once as a student who sees only the Paper PDF, before you read the solutions. Note anything you had to read twice or make an assumption about.
+4. Compare the text of the A7U and A7P papers for the same period, for example with `diff`. Read one in full, then only the differences in the other.
+
+Work through each paper once as a student who sees only the Paper PDF, before you read the solutions. Note anything you had to read twice or make an assumption about.
 
 ## 2. Check that the paper does not give away answers
 
@@ -39,7 +41,10 @@ The build stops on LaTeX errors, undefined references and `\droppoints` without 
 
 ## 4. Check the cover page and layout
 
-- The module title, module code, assessment period and cohorts agree with each other. The module code is the same on the cover page and in the footer, and no placeholder such as `COMP00XX` remains.
+- Each paper is for exactly one module, delivery and assessment period. These match its file name, and no other delivery or period is mentioned anywhere in it.
+- Differences between the A7U and A7P papers are intentional. Look for `\fordelivery` in the source, and list each difference for the author to confirm.
+- The Late Summer paper does not repeat questions from the Main Summer paper, or give away or depend on their answers.
+- The module title, module code, delivery, assessment period and cohorts agree with each other. The module code is the same on the cover page and in the footer, and no placeholder such as `COMP00XX` remains.
 - The instructions match the paper: number of questions, choice of questions, total marks, and whether calculators or other materials are allowed. If a question needs a calculator or a formula, check that it is allowed or provided.
 - No text, equation, table, code or figure runs into the margin or off the page.
 - Questions do not break across pages in awkward places, such as a figure on a different side of the sheet from the question about it.
@@ -71,7 +76,7 @@ Start with one sentence that says whether the paper is ready to use, needs small
 
 | Severity | Where | Problem | Suggested fix |
 |---|---|---|---|
-| Critical | Q2(b)(i), page 3, line 140 of the `.tex` file | The solution uses n = 12, but the question says n = 15 | Change the question to n = 12, or recalculate the answer as … |
+| Critical | Main Summer, A7U and A7P, Q2(b)(i), page 3, `COMP00XX-2026-MSP.tex` line 60 | The solution uses n = 12, but the question says n = 15 | Change the question to n = 12, or recalculate the answer as … |
 
 - **Critical:** reveals an answer, cannot be answered as written, or has a wrong solution or wrong marks.
 - **Important:** could mislead students or lead to inconsistent marking.
@@ -83,4 +88,4 @@ After the table, list:
 
 1. Questions for the author.
 2. What you did not or could not check.
-3. The marks you added up for each question, next to the totals shown in the paper.
+3. The marks you added up for each question in each paper, next to the totals shown in the paper.

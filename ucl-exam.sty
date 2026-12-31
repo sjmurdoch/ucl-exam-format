@@ -1,0 +1,120 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ucl-exam}[2026/12/31 UCL Computer Science style for the exam class]
+
+%% The formatting shared by all exams. It makes the LaTeX exam class similar in style to the template
+%% developed by Jens Krinke and Nicolas Gold.
+
+\usepackage[T1]{fontenc} %% So that <, > and | print correctly
+\usepackage{times}
+\usepackage{amsmath, amssymb}
+\usepackage{graphics}
+\usepackage{xcolor}
+\usepackage{setspace}
+\doublespacing
+\usepackage{draftwatermark}
+\SetWatermarkText{With Solutions\\Do Not Print}
+\SetWatermarkScale{0.6}
+%\usepackage{url}
+%\usepackage{comment}
+%\usepackage{listings}
+
+%% Each PDF is for exactly one delivery of the module. build.sh sets \delivery; a manual build uses A7U.
+%% If you change this list, also change DELIVERIES in build.sh
+
+\newcommand{\deliveries}{A7U,A7P}
+\providecommand{\delivery}{A7U}
+
+%% \fordelivery{A7P}{...} includes the text, question or solution only in the PDFs for that delivery
+
+\ExplSyntaxOn
+\cs_new_protected:Npn \uclexam_check_delivery:n #1
+  {
+    \clist_if_in:NeF \deliveries {#1}
+      { \PackageError{ucl-exam}{Unknown~delivery~'#1';~expected~one~of~\deliveries}{} }
+  }
+\NewDocumentCommand{\fordelivery}{m +m}
+  {
+    \uclexam_check_delivery:n {#1}
+    \str_if_eq:eeT { \delivery } {#1} {#2}
+  }
+\uclexam_check_delivery:n { \delivery }
+\ExplSyntaxOff
+
+%% Format mark handling
+
+\pointsdroppedatright
+\bracketedpoints
+\marksnotpoints
+\marginpointname{ \points}
+
+%% Report \droppoints for an item without marks; otherwise it would show those of an earlier item
+
+\AddToHook{cmd/item@points@pageinfo/before}{\if@placepoints\else
+\def\padded@point@block{\ClassError{exam}{\string\droppoints\space used, but no marks are set here}{}}\fi}
+
+%% Format header and footer
+
+\extrafootheight{.3in}
+\totalformat{[Total for Question \thequestion: \totalpoints{} \points]}
+
+%% \facingorover{A}{B} gives A if the next page is facing this one, B if the student must turn over
+%% (double-sided printing). Cover pages are counted because question pages restart at 1.
+\newcommand{\coverpagecount}{\@ifundefined{exam@lastcoverpage}{1}{\exam@lastcoverpage}}
+\newcommand{\facingorover}[2]{%
+\ifodd\numexpr\value{page}+\coverpagecount\relax #2\else #1\fi}
+
+\newcommand{\continuedmessage}{%
+\ifcontinuation{[Question \ContinuedQuestion\ continues]}%
+}
+\pagestyle{headandfoot}
+\lhead{\continuedmessage}
+
+\newcommand{\continuingmessage}{%
+\ifincomplete{[Question \IncompleteQuestion\ continues \facingorover{on next page}{over page}]}{~}%
+}
+\lfoot{\small~\\\modulecode{} (\delivery)}
+\cfoot{\small~\\ \thepage}
+\rfoot{\small\continuingmessage\\%
+\facingorover{\iflastpage{END OF PAPER}{CONTINUED}}{\iflastpage{END OF PAPER}{TURN OVER}}}
+
+%% Format solutions
+
+\renewcommand{\solutiontitle}{\noindent}
+\SolutionEmphasis{\color{magenta}}
+
+%% Ignore references and citations in hidden solutions: labels there are not defined, and sources cited
+%% there would appear in the bibliography of the paper. If you use other commands in solutions, such as
+%% \cref, \autoref or \citep, add them here; otherwise build.sh may stop with an undefined reference
+
+\newcommand{\ignorehiddenreferences}{\ifprintanswers\else
+\NewCommandCopy{\visibleref}{\ref}\NewCommandCopy{\visiblepageref}{\pageref}%
+\@fileswfalse %% Stops all citation commands from adding to the bibliography
+\RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}%
+\RenewDocumentCommand{\cite}{som}{}\fi}
+%% A page can end in the space left for an answer, so keep references working in its header and footer
+\AddToHook{build/page/before}{\ifdefined\visibleref
+\let\ref\visibleref\let\pageref\visiblepageref\fi}
+\AddToHook{env/solution/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionbox/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionorbox/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionorlines/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionordottedlines/begin}{\ignorehiddenreferences}
+\AddToHook{env/solutionorgrid/begin}{\ignorehiddenreferences}
+
+%% build.sh sets \examversion to choose the version, whether or not \printanswers is used in the preamble
+
+\AtBeginDocument{%
+\ifdefined\examversion\examversion\fi
+\ifprintanswers
+\DraftwatermarkOptions{stamp=true}%
+\else
+\DraftwatermarkOptions{stamp=false}%
+\fi}
+
+%% Number of questions as a word (LaTeX needs two runs to get this right; latexmk handles it)
+
+\newcommand{\questioncount}{\@ifundefined{exam@numquestions}{??}{%
+\ifcase\exam@numquestions\relax ZERO\or ONE\or TWO\or THREE\or FOUR\or FIVE%
+\or SIX\or SEVEN\or EIGHT\or NINE\or TEN\else\exam@numquestions\fi}}
+
+\endinput

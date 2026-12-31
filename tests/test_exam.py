@@ -25,7 +25,13 @@ import pytest
 from pypdf import PdfReader
 
 REPO = Path(__file__).resolve().parent.parent
-BASE = re.search(r"^BASE=(\S+)$", (REPO / "build.sh").read_text(), re.M).group(1)
+SCRIPT = (REPO / "build.sh").read_text()
+EXAMS = re.search(r'^EXAMS="(.+)"$', SCRIPT, re.M).group(1).split()
+DELIVERIES = re.search(r"^DELIVERIES=\$\{DELIVERIES:-(.+)\}$", SCRIPT, re.M).group(1).split()
+SOURCES = [*(f"{exam}.tex" for exam in EXAMS), "cover.tex", "ucl-exam.sty"]
+# Most tests build only this exam and delivery, to save time
+BASE, OTHER_EXAM = EXAMS
+DELIVERY, OTHER_DELIVERY = DELIVERIES
 SOLUTIONS = [
     "Solution can go here",
     "The solution for the subpart",
@@ -34,7 +40,7 @@ SOLUTIONS = [
 ]
 WATERMARK = "Do Not Print"
 
-# Records the switch it was given, writes a PDF, then fails or hangs if this is the chosen build (1 or 2)
+# Records the switch it was given, writes a PDF, then fails or hangs if this is the chosen build (1, 2, ...)
 FAKE_LATEXMK = r"""#!/bin/sh
 for arg; do
     case "$arg" in
@@ -60,19 +66,36 @@ class Exam:
     def __init__(self, path: Path):
         self.path = path
         (path / "out").mkdir(parents=True)
-        for name in ("build.sh", f"{BASE}.tex"):
+        for name in ("build.sh", *SOURCES):
             shutil.copy(REPO / name, path)
         self.tex = path / f"{BASE}.tex"
-        self.paper = path / "out" / f"{BASE}-Paper.pdf"
-        self.solutions = path / "out" / f"{BASE}-Solutions.pdf"
+        self.paper = self.pdf(BASE, DELIVERY, "Paper")
+        self.solutions = self.pdf(BASE, DELIVERY, "Solutions")
         self.work = path.parent / "work"
         self.work.mkdir()
-        self.env = os.environ | {"TMPDIR": str(self.work)}
+        self.args = [BASE]
+        self.env = os.environ | {"TMPDIR": str(self.work), "DELIVERIES": DELIVERY}
+
+    def build_everything(self) -> None:
+        """Make later builds use the defaults, as for a plain ./build.sh."""
+        self.args = []
+        del self.env["DELIVERIES"]
+
+    def pdf(self, exam: str, delivery: str, version: str) -> Path:
+        return self.path / "out" / f"{exam}-{delivery}-{version}.pdf"
 
     def replace(self, old: str, new: str) -> None:
-        source = self.tex.read_text()
-        assert source.count(old) == 1, f"expected exactly one {old!r} in {self.tex.name}"
-        self.tex.write_text(source.replace(old, new))
+        """Replace text that occurs once in the main exam or the files it shares."""
+        files = [self.path / name for name in SOURCES if name != f"{OTHER_EXAM}.tex"]
+        found = [file for file in files if old in file.read_text()]
+        assert len(found) == 1, f"expected {old!r} in exactly one file, not {found}"
+        source = found[0].read_text()
+        assert source.count(old) == 1, f"expected exactly one {old!r} in {found[0].name}"
+        found[0].write_text(source.replace(old, new))
+
+    def assert_sources_unchanged(self) -> None:
+        for name in SOURCES:
+            assert (self.path / name).read_bytes() == (REPO / name).read_bytes()
 
     def set_questions(self, body: str) -> None:
         source = self.tex.read_text()
@@ -93,7 +116,7 @@ class Exam:
 
     def run(self) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["./build.sh"],
+            ["./build.sh", *self.args],
             cwd=self.path,
             env=self.env,
             stdin=subprocess.DEVNULL,
@@ -107,7 +130,7 @@ class Exam:
     def start(self) -> subprocess.Popen:
         """Start a build with stdin left open, so that a prompt would wait as in a terminal."""
         return subprocess.Popen(
-            ["./build.sh"],
+            ["./build.sh", *self.args],
             cwd=self.path,
             env=self.env,
             stdin=subprocess.PIPE,
@@ -162,6 +185,7 @@ def exam(tmp_path):
 def built(tmp_path_factory):
     """The template as it stands, built once and shared by read-only tests."""
     exam = Exam(tmp_path_factory.mktemp("built") / "my exam")
+    exam.build_everything()
     exam.build()
     return exam
 
@@ -184,16 +208,38 @@ def test_solutions_have_every_answer_and_watermark(built):
 
 
 @shares_build
-def test_build_only_adds_the_two_pdfs(built):
+def test_build_makes_a_paper_and_solutions_for_each_exam_and_delivery(built):
     files = {str(f.relative_to(built.path)) for f in built.path.rglob("*") if f.is_file()}
-    assert files == {
-        "build.sh",
-        f"{BASE}.tex",
-        f"out/{BASE}-Paper.pdf",
-        f"out/{BASE}-Solutions.pdf",
+    pdfs = {
+        f"out/{exam}-{delivery}-{version}.pdf"
+        for exam in EXAMS
+        for delivery in DELIVERIES
+        for version in ("Paper", "Solutions")
     }
+    assert len(pdfs) == 8
+    assert files == {"build.sh", *SOURCES, *pdfs}
     assert list(built.work.iterdir()) == []
-    assert built.tex.read_bytes() == (REPO / built.tex.name).read_bytes()
+    built.assert_sources_unchanged()
+
+
+@shares_build
+@pytest.mark.parametrize("version", ["Paper", "Solutions"])
+@pytest.mark.parametrize("delivery", DELIVERIES)
+@pytest.mark.parametrize(
+    ("exam", "period", "marks"), [(BASE, "Main Summer", 13), (OTHER_EXAM, "Late Summer", 10)]
+)
+def test_each_pdf_is_for_one_exam_and_delivery(built, exam, period, marks, delivery, version):
+    cover, *body = pages(built.pdf(exam, delivery, version))
+    assert f"COMP00XX ({delivery})" in cover
+    assert f"Central Assessment Period: {period}, 2026/27" in cover
+    assert f"A maximum of {marks} marks is available." in cover
+    assert all(f"COMP00XX ({delivery})" in page for page in body)
+    content = " ".join([cover, *body])
+    assert [other for other in DELIVERIES if other in content] == [delivery]
+    assert {"Main Summer", "Late Summer"} - {period} & set(re.findall(r"\w+ Summer", content)) == set()
+    assert (WATERMARK in content) == (version == "Solutions")
+    assert ("solution to the" in content.lower()) == (version == "Solutions")
+    assert "??" not in content
 
 
 @shares_build
@@ -295,7 +341,7 @@ def test_build_from_another_folder(exam):
     other = exam.path / "other"
     other.mkdir()
     subprocess.run(
-        ["../build.sh"], cwd=other, env=exam.env, stdin=subprocess.DEVNULL, check=True, timeout=120
+        ["../build.sh", BASE], cwd=other, env=exam.env, stdin=subprocess.DEVNULL, check=True, timeout=120
     )
     assert_no_answers(exam.paper)
     assert list(other.iterdir()) == []
@@ -416,8 +462,8 @@ def test_question_marks_can_be_shown_after_its_parts(exam):
 def test_builds_solutions_then_paper(exam):
     exam.fake_latexmk()
     exam.build()
-    assert exam.solutions.read_text() == r"\def\examversion{\printanswers}"
-    assert exam.paper.read_text() == r"\def\examversion{\noprintanswers}"
+    assert exam.solutions.read_text() == rf"\def\delivery{{{DELIVERY}}}\def\examversion{{\printanswers}}"
+    assert exam.paper.read_text() == rf"\def\delivery{{{DELIVERY}}}\def\examversion{{\noprintanswers}}"
 
 
 @pytest.mark.parametrize("build", [1, 2])
@@ -439,9 +485,9 @@ def test_interrupted_build_cleans_up(exam, sig, build):
     try:
         wait_for(exam.path, "hanging")
         # Another build or a preview may be running, so the source must not change
-        assert exam.tex.read_bytes() == (REPO / exam.tex.name).read_bytes()
+        exam.assert_sources_unchanged()
         assert {f.name for f in exam.path.iterdir()} == {
-            "build.sh", exam.tex.name, "out", "bin", "calls", "hanging",
+            "build.sh", *SOURCES, "out", "bin", "calls", "hanging",
         }
         # Signal the whole group, as a terminal does for Ctrl-C
         os.killpg(process.pid, sig)
@@ -450,6 +496,78 @@ def test_interrupted_build_cleans_up(exam, sig, build):
         kill(process)
     assert list(exam.work.iterdir()) == []
     assert not exam.paper.exists()
+
+
+def test_failure_partway_leaves_only_finished_new_pdfs(exam):
+    exam.build_everything()
+    exam.fake_latexmk("fail", 4)
+    every = [
+        exam.pdf(name, delivery, version)
+        for name in EXAMS
+        for delivery in DELIVERIES
+        for version in ("Solutions", "Paper")
+    ]
+    for pdf in every:
+        pdf.write_text("old")
+    assert exam.run().returncode == 12
+    assert [pdf for pdf in every if pdf.exists()] == every[:3]
+    assert "old" not in [pdf.read_text() for pdf in every[:3]]
+
+
+def test_building_one_exam_and_delivery_leaves_the_others_alone(exam):
+    exam.fake_latexmk()
+    others = [
+        exam.pdf(name, delivery, "Paper")
+        for name, delivery in [(BASE, OTHER_DELIVERY), (OTHER_EXAM, DELIVERY)]
+    ]
+    for pdf in others:
+        pdf.write_text("old")
+    exam.build()
+    assert [pdf.read_text() for pdf in others] == ["old", "old"]
+    assert set(exam.path.rglob("*.pdf")) == {exam.paper, exam.solutions, *others}
+
+
+def test_unknown_exam_is_reported_before_anything_is_deleted(exam):
+    exam.fake_latexmk()
+    exam.paper.write_text("old")
+    exam.args = [BASE, "missing"]
+    result = exam.run()
+    assert result.returncode == 1
+    assert "there is no exam called missing.tex" in result.stdout
+    assert exam.paper.read_text() == "old"
+
+
+# --- Differences between deliveries ---
+
+
+def test_content_for_one_delivery(exam):
+    exam.set_questions(
+        r"\question[5] Everyone \droppoints"
+        rf" \fordelivery{{{OTHER_DELIVERY}}}{{\question[2] Extra task \droppoints"
+        r" \begin{solution}Extra answer\end{solution}}"
+    )
+    exam.env["DELIVERIES"] = " ".join(DELIVERIES)
+    exam.build()
+    without = text(exam.paper)
+    assert "Extra task" not in without
+    assert "Answer all ONE questions. A maximum of 5 marks" in without
+    assert "Extra" not in text(exam.solutions)
+    paper = text(exam.pdf(BASE, OTHER_DELIVERY, "Paper"))
+    assert "Extra task" in paper and "Extra answer" not in paper
+    assert "Answer all TWO questions. A maximum of 7 marks" in paper
+    assert "Extra answer" in text(exam.pdf(BASE, OTHER_DELIVERY, "Solutions"))
+
+
+@pytest.mark.parametrize("where", ["exam", "build"])
+def test_unknown_delivery_fails_the_build(exam, where):
+    if where == "exam":
+        exam.replace("Another subpart", r"Another subpart \fordelivery{A7X}{lost}")
+    else:
+        exam.env["DELIVERIES"] = "A7X"
+    result = exam.run()
+    assert result.returncode != 0
+    assert "Unknown delivery 'A7X'" in result.stdout
+    assert list(exam.path.rglob("*.pdf")) == []
 
 
 # --- Cover page totals ---
@@ -498,11 +616,17 @@ def test_turn_over_footers(exam, covers, turns):
 
 
 def test_answers_are_off_in_the_repository():
-    assert not re.search(r"^\s*\\printanswers", (REPO / f"{BASE}.tex").read_text(), re.M)
+    for name in SOURCES:
+        assert not re.search(r"^\s*\\printanswers", (REPO / name).read_text(), re.M)
+
+
+def test_every_exam_in_the_repository_is_built():
+    exams = [f for f in REPO.glob("*.tex") if r"\documentclass" in f.read_text()]
+    assert sorted(f.stem for f in exams) == sorted(EXAMS)
 
 
 @pytest.mark.parametrize(
-    "name", ["build.sh", ".gitignore", "out/.gitignore", "README.md", f"{BASE}.tex"]
+    "name", ["build.sh", ".gitignore", "out/.gitignore", "README.md", *SOURCES]
 )
 def test_line_endings_are_lf(name):
     assert b"\r" not in (REPO / name).read_bytes()
@@ -525,8 +649,8 @@ def test_generated_files_are_ignored_by_git(tmp_path):
         f"{BASE}.pdf",
         f"{BASE}.aux",
         f"{BASE}.log",
-        f"out/{BASE}-Paper.pdf",
-        f"out/{BASE}-Solutions.pdf",
+        f"out/{BASE}-{DELIVERY}-Paper.pdf",
+        f"out/{BASE}-{DELIVERY}-Solutions.pdf",
     ]
     kept = ["out/.gitignore", "figures/diagram.pdf", f"{BASE}.tex"]
     result = subprocess.run(

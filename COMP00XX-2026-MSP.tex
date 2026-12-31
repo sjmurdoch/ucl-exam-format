@@ -1,14 +1,5 @@
-\documentclass[a4paper,addpoints,12pt]{exam} 
-\usepackage[T1]{fontenc} %% So that <, > and | print correctly
-\usepackage{times}
-\usepackage{amsmath, amssymb}
-\usepackage{graphics}
-\usepackage{xcolor}
-\usepackage{setspace}
-\doublespacing
-\usepackage{draftwatermark}
-\SetWatermarkText{With Solutions\\Do Not Print}
-\SetWatermarkScale{0.6}
+\documentclass[a4paper,addpoints,12pt]{exam}
+\usepackage{ucl-exam} %% The formatting, in ucl-exam.sty
 %\usepackage{url}
 %\usepackage{comment}
 %\usepackage{listings}
@@ -16,134 +7,15 @@
 %% An example of how to use the LaTeX exam class to be similar in style to the template developed by Jens Krinke and Nicolas Gold
 %% Last updated: 31 December 2026 (Steven Murdoch)
 
-\begin{document}
-
-%% Format mark handling
-
-\pointsdroppedatright
-\bracketedpoints
-\marksnotpoints
-\marginpointname{ \points}
-
-%% Report \droppoints for an item without marks; otherwise it would show those of an earlier item
-
-\makeatletter
-\AddToHook{cmd/item@points@pageinfo/before}{\if@placepoints\else
-\def\padded@point@block{\ClassError{exam}{\string\droppoints\space used, but no marks are set here}{}}\fi}
-\makeatother
-
-%% Format header and footer
-
-\extrafootheight{.3in}
-\totalformat{[Total for Question \thequestion: \totalpoints{} \points]}
-
-%% \facingorover{A}{B} gives A if the next page is facing this one, B if the student must turn over
-%% (double-sided printing). Cover pages are counted because question pages restart at 1.
-\makeatletter
-\newcommand{\coverpagecount}{\@ifundefined{exam@lastcoverpage}{1}{\exam@lastcoverpage}}
-\makeatother
-\newcommand{\facingorover}[2]{%
-\ifodd\numexpr\value{page}+\coverpagecount\relax #2\else #1\fi}
-
-\newcommand{\continuedmessage}{%
-\ifcontinuation{[Question \ContinuedQuestion\ continues]}%
-}
-\pagestyle{headandfoot}
-\lhead{\continuedmessage}
-
-\newcommand{\continuingmessage}{%
-\ifincomplete{[Question \IncompleteQuestion\ continues \facingorover{on next page}{over page}]}{~}%
-}
-\lfoot{\small~\\COMP00XX}
-\cfoot{\small~\\ \thepage}
-\rfoot{\small\continuingmessage\\%
-\facingorover{\iflastpage{END OF PAPER}{CONTINUED}}{\iflastpage{END OF PAPER}{TURN OVER}}}
-
-%% Format solutions
-
-\renewcommand{\solutiontitle}{\noindent}
-\SolutionEmphasis{\color{magenta}}
-
-%% Ignore references and citations in hidden solutions: labels there are not defined, and sources cited
-%% there would appear in the bibliography of the paper. If you use other commands in solutions, such as
-%% \cref, \autoref or \citep, add them here; otherwise build.sh may stop with an undefined reference
-
-\makeatletter
-\newcommand{\ignorehiddenreferences}{\ifprintanswers\else
-\NewCommandCopy{\visibleref}{\ref}\NewCommandCopy{\visiblepageref}{\pageref}%
-\@fileswfalse %% Stops all citation commands from adding to the bibliography
-\RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}%
-\RenewDocumentCommand{\cite}{som}{}\fi}
-\makeatother
-%% A page can end in the space left for an answer, so keep references working in its header and footer
-\AddToHook{build/page/before}{\ifdefined\visibleref
-\let\ref\visibleref\let\pageref\visiblepageref\fi}
-\AddToHook{env/solution/begin}{\ignorehiddenreferences}
-\AddToHook{env/solutionbox/begin}{\ignorehiddenreferences}
-\AddToHook{env/solutionorbox/begin}{\ignorehiddenreferences}
-\AddToHook{env/solutionorlines/begin}{\ignorehiddenreferences}
-\AddToHook{env/solutionordottedlines/begin}{\ignorehiddenreferences}
-\AddToHook{env/solutionorgrid/begin}{\ignorehiddenreferences}
-
-%% Uncomment \printanswers to display answers in a manual build
+%% Uncomment \printanswers to display answers in a manual build; build.sh ignores this
 
 %\printanswers
-%% build.sh sets \examversion to choose the version, whether or not the line above is commented out
-\ifdefined\examversion\examversion\fi
 
-\ifprintanswers
-\DraftwatermarkOptions{stamp=true}
-\else
-\DraftwatermarkOptions{stamp=false}
-\fi
+\newcommand{\examperiod}{Main Summer, 2026/27}
 
-%% Number of questions as a word (LaTeX needs two runs to get this right; latexmk handles it)
+\begin{document}
 
-\makeatletter
-\newcommand{\questioncount}{\@ifundefined{exam@numquestions}{??}{%
-\ifcase\exam@numquestions\relax ZERO\or ONE\or TWO\or THREE\or FOUR\or FIVE%
-\or SIX\or SEVEN\or EIGHT\or NINE\or TEN\else\exam@numquestions\fi}}
-\makeatother
-
-%% Format cover page
-
-\begin{coverpages}
-{\noindent\Huge UCL Computer Science\\%
-Examination Paper}
-
-\bigskip
-
-{\noindent\Large Paper Details}
-
-\bigskip
-
-\noindent Privacy Enhancing Technologies, COMP00XX (A7U, A7P)
-
-\noindent Central Assessment Period: Main Summer, 2026/27
-
-\bigskip
-
-\noindent Suitable for Cohorts: 2026/27, 2025/26
-
-\bigskip
-
-{\noindent\Large Instructions}
-
-\bigskip
-
-\noindent Answer all \questioncount{} questions. %% Counted automatically; reword if students choose which to answer
-
-\noindent A maximum of \numpoints{} marks is available. %% Added up from all questions; type by hand if students choose
-
-\noindent For full marks, correct answers should be succinct, straightforward, and clear.
-
-\bigskip
-
-\noindent Marks for each part of each question are indicated in square brackets.
-
-\noindent Calculators are NOT permitted.
-
-\end{coverpages}
+\input{cover} %% The cover page, in cover.tex
 
 %% The exam questions
 
@@ -203,6 +75,9 @@ Solution to the question
 \end{solution}
 
 \droptotalpoints %% Display the total marks for this question
+
+%% To include something for one delivery only, use for example \fordelivery{A7P}{\part[2] ...}
+%% The cover page and question totals then count it only for that delivery
 
 \end{questions}
 

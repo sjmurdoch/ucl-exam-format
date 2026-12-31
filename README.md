@@ -8,20 +8,28 @@ The documentation for the [exam package](http://mirrors.ctan.org/macros/latex/co
 
 ## Building the exam
 
-You need a LaTeX installation with `latexmk`, such as TeX Live or MacTeX. Run `./build.sh` from this folder to create two PDFs from the same source file:
+You need a LaTeX installation with `latexmk`, such as TeX Live or MacTeX. Each exam paper is for exactly one delivery of the module (A7U or A7P) in one assessment period, so `./build.sh` creates four papers in `out/`:
 
-- `out/COMP00XX-2026-MSP-Paper.pdf` is the exam paper, without solutions.
-- `out/COMP00XX-2026-MSP-Solutions.pdf` includes the solutions, and has a "Do Not Print" watermark.
+| | A7U | A7P |
+|---|---|---|
+| Main Summer | `COMP00XX-2026-MSP-A7U-Paper.pdf` | `COMP00XX-2026-MSP-A7P-Paper.pdf` |
+| Late Summer | `COMP00XX-2026-LSA-A7U-Paper.pdf` | `COMP00XX-2026-LSA-A7P-Paper.pdf` |
 
-The script deletes the previous PDFs first and stops if there is a LaTeX error or an undefined reference. Always check that the paper has no solutions in it before you send it to anyone.
+Each paper has a matching `-Solutions.pdf`, which includes the solutions and has a "Do Not Print" watermark.
+
+To build only one assessment period, name it: `./build.sh COMP00XX-2026-MSP`. To build only one delivery, use `DELIVERIES=A7U ./build.sh`.
+
+The script deletes the previous PDFs that it is about to build, and stops if there is a LaTeX error or an undefined reference. Always check that the papers have no solutions in them before you send them to anyone.
 
 ## Adapting the template
 
-- Edit the cover page and questions in `COMP00XX-2026-MSP.tex`. If you rename this file, change `BASE` in `build.sh` to match.
-- The module code is in two places: the cover page and the page footer (`\lfoot`).
-- The cover page counts the questions and marks automatically. If students choose which questions to answer, type these numbers by hand instead.
-- To see solutions while you are writing, uncomment the `\printanswers` line. `build.sh` still leaves them out of the paper.
-- PDFs in the main folder and everything in `out/` are ignored by git, so that solutions are not published by accident. The `.tex` file contains the solutions too, so keep the repository for a real exam private.
+- Write the questions in `COMP00XX-2026-MSP.tex` (Main Summer) and `COMP00XX-2026-LSA.tex` (Late Summer). Each file also sets its assessment period.
+- Set the module title and code, cohorts and instructions in `cover.tex`, which all the papers share. The delivery is filled in automatically, and the module code and delivery are also in the page footer.
+- Both deliveries get the same questions unless you say otherwise. To include something for one delivery only, use `\fordelivery{A7P}{...}` around it, including its marks and solution. Verbatim text and code listings do not work inside it.
+- If you rename the exam files or add another, change `EXAMS` in `build.sh`. If your deliveries are not A7U and A7P, change `DELIVERIES` in `build.sh` and `\deliveries` in `ucl-exam.sty`.
+- The cover page counts the questions and marks automatically for each paper. If students choose which questions to answer, type these numbers by hand instead.
+- To see solutions while you are writing, uncomment the `\printanswers` line. `build.sh` still leaves them out of the papers. A manual build is for A7U.
+- PDFs in the main folder and everything in `out/` are ignored by git, so that solutions are not published by accident. The `.tex` files contain the solutions too, so keep the repository for a real exam private.
 
 ## Proofreading
 
