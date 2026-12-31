@@ -70,10 +70,14 @@
 
 \makeatletter
 \newcommand{\ignorehiddenreferences}{\ifprintanswers\else
+\NewCommandCopy{\visibleref}{\ref}\NewCommandCopy{\visiblepageref}{\pageref}%
 \@fileswfalse %% Stops all citation commands from adding to the bibliography
 \RenewDocumentCommand{\ref}{sm}{}\RenewDocumentCommand{\pageref}{sm}{}%
 \RenewDocumentCommand{\cite}{som}{}\fi}
 \makeatother
+%% A page can end in the space left for an answer, so keep references working in its header and footer
+\AddToHook{build/page/before}{\ifdefined\visibleref
+\let\ref\visibleref\let\pageref\visiblepageref\fi}
 \AddToHook{env/solution/begin}{\ignorehiddenreferences}
 \AddToHook{env/solutionbox/begin}{\ignorehiddenreferences}
 \AddToHook{env/solutionorbox/begin}{\ignorehiddenreferences}

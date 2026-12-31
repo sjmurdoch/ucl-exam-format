@@ -345,6 +345,25 @@ def test_symbols_print_as_typed(exam):
     assert "a < b, c > d, e | f" in text(exam.paper)
 
 
+def test_references_in_footers_work_when_a_page_ends_in_answer_space(exam):
+    exam.replace(r"\usepackage{setspace}", r"\usepackage{setspace}\usepackage{lastpage}")
+    exam.replace(r"\cfoot{\small~\\ \thepage}", r"\cfoot{Page \thepage\ of \pageref{LastPage}.}")
+    # The number of lines matters: the page must end just as the answer space starts. Try a few, so
+    # that a small change of layout does not stop this test from finding the problem.
+    exam.set_questions(
+        "\n".join(
+            r"\question[1] " + r"Line\\ " * lines + r"Last line \droppoints"
+            r" \begin{solutionorbox}[8cm] A\end{solutionorbox} \newpage"
+            for lines in range(26, 31)
+        )
+        + " End"
+    )
+    exam.build()
+    body = pages(exam.paper)[1:]
+    for number, page in enumerate(body, 1):
+        assert f"Page {number} of {len(body)}." in page
+
+
 def add_bibliography(exam, command):
     (exam.path / "refs.bib").write_text(
         "@book{secret, author={A. Hint}, title={Secret Source}, publisher={X}, year={2000}}\n"
