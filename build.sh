@@ -7,10 +7,11 @@ BASE=COMP00XX-2025-MSP
 
 rm -f "${BASE}.pdf" "out/${BASE}-Solutions.pdf" "out/${BASE}-Paper.pdf"
 
-echo "\printanswers" > printanswers.tex
+printf '%s\n' '\printanswers' > printanswers.tex
 latexmk -pdf "${BASE}"
 mv "${BASE}.pdf" "out/${BASE}-Solutions.pdf"
 
-echo "" > printanswers.tex
+# printf because sh's echo can turn \n into a newline
+printf '%s\n' '\noprintanswers' > printanswers.tex
 latexmk -pdf "${BASE}"
 cp "${BASE}.pdf" "out/${BASE}-Paper.pdf"
