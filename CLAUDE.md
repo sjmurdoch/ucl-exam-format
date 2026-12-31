@@ -8,8 +8,8 @@ A template for UCL Computer Science exam papers, approximating the UCL CS style 
 
 ## Build
 
-- `./build.sh` builds both versions with `latexmk`: `out/COMP00XX-2025-MSP-Solutions.pdf` and `out/COMP00XX-2025-MSP-Paper.pdf`. Run it from the repository root.
-- `latexmk -pdf COMP00XX-2025-MSP` builds one version, with or without solutions according to the current `printanswers.tex`.
+- `./build.sh` builds both versions with `latexmk`: `out/COMP00XX-2026-MSP-Solutions.pdf` and `out/COMP00XX-2026-MSP-Paper.pdf`. Run it from the repository root.
+- `latexmk -pdf COMP00XX-2026-MSP` builds one version, with or without solutions according to the current `printanswers.tex`.
 
 ## Tests
 

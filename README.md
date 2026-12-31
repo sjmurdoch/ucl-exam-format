@@ -10,4 +10,4 @@ If you have any questions, let me know.
 
 You are welcome to use it for your own work, without restriction, and so it is distributed under the <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> license.
 
-*-- Steven Murdoch, January 2026*
+*-- Steven Murdoch, December 2026*

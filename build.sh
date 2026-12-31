@@ -3,7 +3,7 @@
 # Stop if a build fails, so a leftover PDF is never published as the paper
 set -e
 
-BASE=COMP00XX-2025-MSP
+BASE=COMP00XX-2026-MSP
 
 # Always leave printanswers.tex empty, even if the build fails or is interrupted
 trap ': > printanswers.tex' EXIT
